@@ -60,9 +60,17 @@ class Prefs(context: Context) {
         get() = str("voiceEngine", AiSpeech.ENGINE_PHONE)
         set(v) = putStr("voiceEngine", v)
 
-    var voiceKey: String
-        get() = str("voiceKey")
-        set(v) = putStr("voiceKey", v)
+    /** Clé ElevenLabs (reprend l'ancienne case unique si ElevenLabs était choisi). */
+    var elevenKey: String
+        get() = sp.getString("elevenKey", null)
+            ?: if (str("voiceEngine") == AiSpeech.ENGINE_ELEVEN) str("voiceKey") else ""
+        set(v) = putStr("elevenKey", v)
+
+    /** Clé OpenAI pour la voix (reprend l'ancienne case unique si OpenAI était choisi). */
+    var openaiVoiceKey: String
+        get() = sp.getString("openaiVoiceKey", null)
+            ?: if (str("voiceEngine") == AiSpeech.ENGINE_OPENAI) str("voiceKey") else ""
+        set(v) = putStr("openaiVoiceKey", v)
 
     var elevenVoiceId: String
         get() = str("elevenVoiceId", AiSpeech.DEFAULT_ELEVEN_VOICE)
@@ -78,8 +86,12 @@ class Prefs(context: Context) {
         set(v) = putStr("openaiVoice", v)
 
     /** Clé pour la voix ; pour OpenAI, reprend la clé de conversation si elle est aussi OpenAI. */
-    fun voiceKeyEffective(): String = voiceKey.trim().ifEmpty {
-        if (voiceEngine == AiSpeech.ENGINE_OPENAI && provider == "openai") apiKey.trim() else ""
+    fun voiceKeyEffective(): String = when (voiceEngine) {
+        AiSpeech.ENGINE_ELEVEN -> cleanKey(elevenKey)
+        AiSpeech.ENGINE_OPENAI -> cleanKey(openaiVoiceKey).ifEmpty {
+            if (provider == "openai") cleanKey(apiKey) else ""
+        }
+        else -> ""
     }
 
     fun usesAiVoice(): Boolean =
@@ -97,6 +109,12 @@ class Prefs(context: Context) {
         model.trim().ifEmpty { defaultModel(provider) }
 
     companion object {
+        /** Retire espaces, retours à la ligne, caractères invisibles et un éventuel « Bearer » collé avec la clé. */
+        fun cleanKey(k: String): String =
+            k.replace(Regex("[\\s\\u200B-\\u200D\\uFEFF\\u00A0]"), "")
+                .removePrefix("Bearer")
+                .trim('"', '\'')
+
         const val DEFAULT_ANTHROPIC = "claude-haiku-5-5"
         const val DEFAULT_OPENAI = "gpt-4.1-mini"
         fun defaultModel(provider: String) =

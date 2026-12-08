@@ -151,12 +151,33 @@ class AiSpeech(context: Context) {
                 val code = conn.responseCode
                 if (code !in 200..299) {
                     val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                    throw IOException("HTTP $code ${err.take(200)}")
+                    throw IOException(explainError(code, err))
                 }
                 return conn.inputStream.use { it.readBytes() }
             } finally {
                 conn.disconnect()
             }
+        }
+
+        /** Transforme une erreur du serveur en message compréhensible. */
+        fun explainError(code: Int, body: String): String {
+            val detail = try {
+                val o = JSONObject(body)
+                o.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: o.optJSONObject("detail")?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: o.optString("detail").takeIf { it.isNotBlank() }
+                    ?: body.take(200)
+            } catch (e: Exception) {
+                body.take(200)
+            }
+            val hint = when (code) {
+                401 -> "Clé refusée (401). Vérifiez que c'est bien une clé de ce service, copiée en entier, et qu'elle n'est pas « restreinte »."
+                402 -> "Crédit épuisé (402) : ajoutez du crédit sur votre compte."
+                403 -> "Accès refusé (403) : cette clé n'a pas le droit d'utiliser ce service."
+                429 -> "Trop de demandes ou crédit épuisé (429) : vérifiez la facturation de votre compte."
+                else -> "Erreur $code."
+            }
+            return "$hint\n\nDétail : $detail"
         }
 
         private fun sha1(s: String): String =

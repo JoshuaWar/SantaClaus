@@ -73,7 +73,7 @@
     <string name="engine_phone">Voix du téléphone (gratuite)</string>
     <string name="engine_eleven">ElevenLabs (recommandé)</string>
     <string name="engine_openai">OpenAI (fonctionne jusqu\'au 6 janvier 2027)</string>
-    <string name="voice_key">Clé d\'API de la voix</string>
+    <string name="voice_key">Clé d\'API de ce service</string>
     <string name="voice_key_help_eleven">Clé ElevenLabs : elevenlabs.io → votre profil → API Keys.</string>
     <string name="voice_key_help_openai">Clé OpenAI. Laissez vide si vous utilisez déjà OpenAI pour la conversation.</string>
     <string name="ai_voice_label">Voix du Père Noël</string>
@@ -83,6 +83,7 @@
     <string name="voices_error">Impossible de charger les voix : %1$s</string>
     <string name="need_voice_key">Indiquez d\'abord la clé d\'API de la voix.</string>
     <string name="default_eleven_voice">George (voix par défaut, chaleureuse)</string>
-    <string name="voice_error_fmt">Voix réaliste indisponible (%1$s). La voix du téléphone prend le relais.</string>
+    <string name="voice_error_fmt">La voix du téléphone prend le relais pour l\'instant.\n\n%1$s</string>
+    <string name="voice_error_title">Voix réaliste indisponible</string>
     <string name="phone_voice_help">Utilisée quand la voix réaliste est désactivée ou indisponible.</string>
 </resources>

@@ -99,7 +99,7 @@ class SantaBrain(private val prefs: Prefs) {
             post(
                 "https://api.anthropic.com/v1/messages",
                 mapOf(
-                    "x-api-key" to prefs.apiKey.trim(),
+                    "x-api-key" to Prefs.cleanKey(prefs.apiKey),
                     "anthropic-version" to "2023-06-01"
                 ),
                 body.toString()
@@ -126,7 +126,7 @@ class SantaBrain(private val prefs: Prefs) {
         val res = JSONObject(
             post(
                 "https://api.openai.com/v1/chat/completions",
-                mapOf("Authorization" to "Bearer " + prefs.apiKey.trim()),
+                mapOf("Authorization" to "Bearer " + Prefs.cleanKey(prefs.apiKey)),
                 body.toString()
             )
         )
@@ -148,7 +148,7 @@ class SantaBrain(private val prefs: Prefs) {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                throw IOException("HTTP $code ${err.take(300)}")
+                throw IOException(AiSpeech.explainError(code, err))
             }
             return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } finally {

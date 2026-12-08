@@ -1,6 +1,7 @@
 package com.perenoel.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
@@ -97,7 +98,6 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
                 else -> R.id.enginePhone
             }
         )
-        voiceKey.setText(prefs.voiceKey)
         refreshAiVoiceUi()
         voiceEngine.setOnCheckedChangeListener { _, _ ->
             rememberAiVoiceSelection()
@@ -162,7 +162,12 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
     override fun onLevel(level: Float) {}
 
     override fun onVoiceError(message: String) {
-        Toast.makeText(this, getString(R.string.voice_error_fmt, message), Toast.LENGTH_LONG).show()
+        if (isFinishing || isDestroyed) return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.voice_error_title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     // --- Lecture des champs ---
@@ -188,9 +193,8 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
         prefs.provider = selectedProvider()
         prefs.apiKey = apiKey.text.toString().trim()
         prefs.model = model.text.toString().trim()
-        prefs.voiceEngine = selectedEngine()
-        prefs.voiceKey = voiceKey.text.toString().trim()
         rememberAiVoiceSelection()
+        prefs.voiceEngine = selectedEngine()
         prefs.pitch = pitchValue()
         prefs.rate = rateValue()
         if (phoneVoicesLoaded) {
@@ -202,8 +206,13 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
 
     // --- Voix réaliste ---
 
-    /** Enregistre la voix choisie dans la liste pour le moteur affiché. */
+    /** Enregistre la clé et la voix choisies pour le moteur affiché (chaque service a sa propre clé). */
     private fun rememberAiVoiceSelection() {
+        val key = Prefs.cleanKey(voiceKey.text.toString())
+        when (shownEngine) {
+            AiSpeech.ENGINE_ELEVEN -> prefs.elevenKey = key
+            AiSpeech.ENGINE_OPENAI -> prefs.openaiVoiceKey = key
+        }
         val id = aiVoiceIds.getOrNull(aiVoiceSpinner.selectedItemPosition) ?: return
         when (shownEngine) {
             AiSpeech.ENGINE_ELEVEN -> prefs.elevenVoiceId = id
@@ -224,6 +233,7 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
                     aiVoiceIds.add(id); labels.add(label)
                 }
                 selected = prefs.openaiVoice
+                voiceKey.setText(prefs.openaiVoiceKey)
                 voiceKeyHelp.setText(R.string.voice_key_help_openai)
             }
             AiSpeech.ENGINE_ELEVEN -> {
@@ -244,6 +254,7 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
                 if (selected.isNotEmpty() && selected !in aiVoiceIds) {
                     aiVoiceIds.add(selected); labels.add(selected)
                 }
+                voiceKey.setText(prefs.elevenKey)
                 voiceKeyHelp.setText(R.string.voice_key_help_eleven)
             }
         }
@@ -256,7 +267,7 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
     }
 
     private fun loadElevenVoices() {
-        val key = voiceKey.text.toString().trim()
+        val key = Prefs.cleanKey(voiceKey.text.toString())
         if (key.isEmpty()) {
             Toast.makeText(this, R.string.need_voice_key, Toast.LENGTH_LONG).show()
             return
@@ -274,7 +285,7 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
                 loadVoicesButton.isEnabled = true
                 val list = result.first
                 if (list == null) {
-                    Toast.makeText(this, getString(R.string.voices_error, result.second), Toast.LENGTH_LONG).show()
+                    onVoiceError(getString(R.string.voices_error, result.second))
                     return@runOnUiThread
                 }
                 val arr = JSONArray()

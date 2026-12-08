@@ -124,7 +124,12 @@ class MainActivity : Activity(), SantaVoice.Listener {
     override fun onVoiceError(message: String) {
         if (!voiceErrorShown) {
             voiceErrorShown = true
-            Toast.makeText(this, getString(R.string.voice_error_fmt, message), Toast.LENGTH_LONG).show()
+            if (isFinishing || isDestroyed) return
+            android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.voice_error_title)
+                .setMessage(getString(R.string.voice_error_fmt, message))
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
         }
     }
 
