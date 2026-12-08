@@ -36,6 +36,8 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
     private lateinit var voiceKeyHelp: TextView
     private lateinit var voiceKey: EditText
     private lateinit var aiVoiceSpinner: Spinner
+    private lateinit var styleBox: LinearLayout
+    private lateinit var voiceStyle: EditText
     private lateinit var loadVoicesButton: Button
     private lateinit var voiceSpinner: Spinner
     private lateinit var pitch: SeekBar
@@ -73,6 +75,10 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
         voiceKeyHelp = findViewById(R.id.voiceKeyHelp)
         voiceKey = findViewById(R.id.voiceKey)
         aiVoiceSpinner = findViewById(R.id.aiVoice)
+        styleBox = findViewById(R.id.styleBox)
+        voiceStyle = findViewById(R.id.voiceStyle)
+        voiceStyle.setText(prefs.openaiVoiceStyle)
+        voiceStyle.hint = AiSpeech.DEFAULT_OPENAI_STYLE
         loadVoicesButton = findViewById(R.id.loadVoices)
         voiceSpinner = findViewById(R.id.voice)
         pitch = findViewById(R.id.pitch)
@@ -195,6 +201,7 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
         prefs.model = model.text.toString().trim()
         rememberAiVoiceSelection()
         prefs.voiceEngine = selectedEngine()
+        prefs.openaiVoiceStyle = voiceStyle.text.toString().trim()
         prefs.pitch = pitchValue()
         prefs.rate = rateValue()
         if (phoneVoicesLoaded) {
@@ -260,6 +267,7 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
         }
 
         aiVoiceBox.visibility = if (engine == AiSpeech.ENGINE_PHONE) View.GONE else View.VISIBLE
+        styleBox.visibility = if (engine == AiSpeech.ENGINE_OPENAI) View.VISIBLE else View.GONE
         loadVoicesButton.visibility = if (engine == AiSpeech.ENGINE_ELEVEN) View.VISIBLE else View.GONE
         setSpinnerItems(aiVoiceSpinner, labels)
         val idx = aiVoiceIds.indexOf(selected)

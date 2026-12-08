@@ -85,5 +85,7 @@
     <string name="default_eleven_voice">George (voix par défaut, chaleureuse)</string>
     <string name="voice_error_fmt">La voix du téléphone prend le relais pour l\'instant.\n\n%1$s</string>
     <string name="voice_error_title">Voix réaliste indisponible</string>
+    <string name="voice_style_label">Style de la voix (OpenAI)</string>
+    <string name="voice_style_help">Décrivez la voix voulue (accent, âge, ton, rythme). Laissez vide pour la description par défaut, affichée en gris.</string>
     <string name="phone_voice_help">Utilisée quand la voix réaliste est désactivée ou indisponible.</string>
 </resources>

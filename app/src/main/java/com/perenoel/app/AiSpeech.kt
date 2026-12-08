@@ -27,13 +27,15 @@ class AiSpeech(context: Context) {
         if (apiKey.isEmpty()) throw IOException("clé de la voix manquante")
 
         dir.mkdirs()
-        val name = sha1("$engine|$voice|$text")
+        val style = if (engine == ENGINE_OPENAI) prefs.openaiVoiceStyle.trim().ifEmpty { DEFAULT_OPENAI_STYLE } else ""
+        // Le style fait partie de la clé du cache : si on change le style, les phrases sont régénérées.
+        val name = sha1("$engine|$voice|$style|$text")
         val file = File(dir, "$name.mp3")
         if (file.exists() && file.length() > 0) {
             file.setLastModified(System.currentTimeMillis())
             return file
         }
-        val audio = if (engine == ENGINE_OPENAI) openAi(text, voice, apiKey) else elevenLabs(text, voice, apiKey)
+        val audio = if (engine == ENGINE_OPENAI) openAi(text, voice, style, apiKey) else elevenLabs(text, voice, apiKey)
         if (audio.size < 100) throw IOException("audio vide")
         val tmp = File(dir, "$name.tmp")
         tmp.writeBytes(audio)
@@ -61,16 +63,12 @@ class AiSpeech(context: Context) {
         return request("POST", url, mapOf("xi-api-key" to apiKey, "Accept" to "audio/mpeg"), body.toString())
     }
 
-    private fun openAi(text: String, voice: String, apiKey: String): ByteArray {
+    private fun openAi(text: String, voice: String, style: String, apiKey: String): ByteArray {
         val body = JSONObject()
             .put("model", "gpt-4o-mini-tts")
             .put("voice", voice.ifBlank { "onyx" })
             .put("input", text)
-            .put(
-                "instructions",
-                "Parle en français avec la voix grave, chaleureuse et joyeuse d'un vieux Père Noël " +
-                    "très gentil, plutôt lentement, avec un sourire dans la voix. Les « Ho ho ho » sont un rire franc et bienveillant."
-            )
+            .put("instructions", style)
             .put("response_format", "mp3")
         return request(
             "POST", "https://api.openai.com/v1/audio/speech",
@@ -89,15 +87,24 @@ class AiSpeech(context: Context) {
         const val ENGINE_ELEVEN = "elevenlabs"
         const val ENGINE_OPENAI = "openai"
 
+        /** Description de la voix envoyée à OpenAI (modifiable dans les réglages). */
+        const val DEFAULT_OPENAI_STYLE =
+            "Langue : français de France, avec un accent français natif parfait, sans aucun accent anglais ou américain. " +
+                "Personnage : le Père Noël, un vieil homme d'environ 70 ans, très gentil. " +
+                "Voix : grave, chaude, ronde et légèrement rauque, comme un grand-père jovial. " +
+                "Ton : joyeux, tendre et rassurant, avec un sourire dans la voix. " +
+                "Rythme : calme et posé, assez lent, avec de petites pauses naturelles. " +
+                "Les « Ho ho ho » sont un rire profond, franc et chaleureux qui vient du ventre."
+
         /** « George » : voix masculine chaleureuse de la bibliothèque ElevenLabs. */
         const val DEFAULT_ELEVEN_VOICE = "JBFqnCBsd6RMkjVDRZzb"
         private const val MAX_CACHE = 300
 
         /** Voix OpenAI, avec une petite description pour aider à choisir. */
         val OPENAI_VOICES = listOf(
-            "onyx" to "onyx (grave, recommandée)",
-            "ash" to "ash (homme, chaleureux)",
-            "ballad" to "ballad (homme, doux)",
+            "onyx" to "onyx (grave)",
+            "ash" to "ash (homme, chaleureux, à essayer)",
+            "ballad" to "ballad (homme, doux, à essayer)",
             "cedar" to "cedar (homme, posé)",
             "echo" to "echo (homme)",
             "verse" to "verse (homme, expressif)",

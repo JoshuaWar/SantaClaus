@@ -156,6 +156,23 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
 
+            <LinearLayout
+                android:id="@+id/styleBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView style="@style/FieldLabel" android:text="@string/voice_style_label" />
+                <TextView style="@style/FieldHelp" android:text="@string/voice_style_help" />
+                <EditText
+                    android:id="@+id/voiceStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="top"
+                    android:importantForAutofill="no"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:minLines="3" />
+            </LinearLayout>
+
             <Button
                 android:id="@+id/loadVoices"
                 android:layout_width="wrap_content"

@@ -85,6 +85,11 @@ class Prefs(context: Context) {
         get() = str("openaiVoice", "onyx")
         set(v) = putStr("openaiVoice", v)
 
+    /** Description libre de la voix pour OpenAI (vide = description par défaut). */
+    var openaiVoiceStyle: String
+        get() = str("openaiVoiceStyle")
+        set(v) = putStr("openaiVoiceStyle", v)
+
     /** Clé pour la voix ; pour OpenAI, reprend la clé de conversation si elle est aussi OpenAI. */
     fun voiceKeyEffective(): String = when (voiceEngine) {
         AiSpeech.ENGINE_ELEVEN -> cleanKey(elevenKey)
