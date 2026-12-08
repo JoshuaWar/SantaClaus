@@ -41,6 +41,40 @@ object Phrases {
         "Dire merci et s'il te plaît, c'est une formule magique qui marche toute l'année !"
     )
 
+    private val elfArrives = listOf(
+        "Oh ! Regarde qui vient te faire coucou : c'est le lutin Pistache !",
+        "Tiens, voilà Pistache ! Il a quitté l'atelier une minute pour te dire bonjour, {nom} !",
+        "Ho ho ho ! Pistache, tu ne devrais pas être en train d'emballer des cadeaux ?",
+        "Coucou Pistache ! Dis bonjour à {nom}, mon petit lutin !"
+    )
+    private val elfTapped = listOf(
+        "Pistache te fait un grand signe ! Il dit que tu es super, {nom} !",
+        "Pistache est le lutin le plus rapide de l'atelier. Il emballe dix cadeaux à la minute !",
+        "Attention, Pistache est chatouilleux ! Il rit encore plus fort que moi ! Ho ho ho !",
+        "Pistache adore les chansons de Noël. Il chante même en dormant !"
+    )
+    private val reindeerArrives = listOf(
+        "Oh, voilà Comète, mon renne ! Il est venu voir si tu étais sage.",
+        "Coucou Comète ! Tu t'entraînes pour la grande nuit de Noël ?",
+        "Regarde, {nom}, c'est Comète ! Il adore les carottes et les câlins.",
+        "Tiens, Comète passe la tête ! Il a dû sentir les biscuits de la Mère Noël."
+    )
+    private val reindeerTapped = listOf(
+        "Comète est tout content ! Il te dit merci pour la caresse.",
+        "Comète vole plus vite qu'une étoile filante ! Enfin, presque. Ho ho ho !",
+        "Regarde, quand Comète est heureux, ses oreilles bougent toutes seules !",
+        "Comète t'aime bien, {nom}. Il dit que tu as un beau sourire !"
+    )
+
+    /** Ce que dit le Père Noël quand un visiteur arrive, ou quand on le touche. */
+    fun visitor(v: SantaView.Visitor, tapped: Boolean, p: Prefs): String {
+        val list = when (v) {
+            SantaView.Visitor.ELF -> if (tapped) elfTapped else elfArrives
+            SantaView.Visitor.REINDEER -> if (tapped) reindeerTapped else reindeerArrives
+        }
+        return fill(list[Random.nextInt(list.size)], p)
+    }
+
     private var last = ""
 
     fun greeting(p: Prefs): String =

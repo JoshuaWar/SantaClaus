@@ -87,5 +87,8 @@
     <string name="voice_error_title">Voix réaliste indisponible</string>
     <string name="voice_style_label">Style de la voix (OpenAI)</string>
     <string name="voice_style_help">Décrivez la voix voulue (accent, âge, ton, rythme). Laissez vide pour la description par défaut, affichée en gris.</string>
+    <string name="section_display">Affichage</string>
+    <string name="show_text">Afficher le texte de ce que dit le Père Noël</string>
+    <string name="visitors_option">Visites du lutin Pistache et du renne Comète</string>
     <string name="phone_voice_help">Utilisée quand la voix réaliste est désactivée ou indisponible.</string>
 </resources>

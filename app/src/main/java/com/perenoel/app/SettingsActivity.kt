@@ -44,6 +44,8 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
     private lateinit var rate: SeekBar
     private lateinit var updateRepo: EditText
     private lateinit var autoUpdate: CheckBox
+    private lateinit var showText: CheckBox
+    private lateinit var visitors: CheckBox
 
     private lateinit var voice: SantaVoice
     private val executor = Executors.newSingleThreadExecutor()
@@ -85,6 +87,10 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
         rate = findViewById(R.id.rate)
         updateRepo = findViewById(R.id.updateRepo)
         autoUpdate = findViewById(R.id.autoUpdate)
+        showText = findViewById(R.id.showText)
+        visitors = findViewById(R.id.visitors)
+        showText.isChecked = prefs.showText
+        visitors.isChecked = prefs.visitors
 
         childName.setText(prefs.childName)
         childAge.setText(prefs.childAge)
@@ -209,6 +215,8 @@ class SettingsActivity : Activity(), SantaVoice.Listener {
         }
         prefs.updateRepo = updateRepo.text.toString().trim()
         prefs.autoUpdate = autoUpdate.isChecked
+        prefs.showText = showText.isChecked
+        prefs.visitors = visitors.isChecked
     }
 
     // --- Voix réaliste ---

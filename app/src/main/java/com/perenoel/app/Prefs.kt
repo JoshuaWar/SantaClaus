@@ -102,6 +102,16 @@ class Prefs(context: Context) {
     fun usesAiVoice(): Boolean =
         voiceEngine != AiSpeech.ENGINE_PHONE && voiceKeyEffective().isNotEmpty()
 
+    /** Afficher le texte des paroles à l'écran (désactivé par défaut). */
+    var showText: Boolean
+        get() = sp.getBoolean("showText", false)
+        set(v) = sp.edit().putBoolean("showText", v).apply()
+
+    /** Visites du lutin et du renne. */
+    var visitors: Boolean
+        get() = sp.getBoolean("visitors", true)
+        set(v) = sp.edit().putBoolean("visitors", v).apply()
+
     var updateRepo: String
         get() = sp.getString("updateRepo", null) ?: BuildConfig.UPDATE_REPO
         set(v) = putStr("updateRepo", v)

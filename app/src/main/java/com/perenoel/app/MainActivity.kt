@@ -8,12 +8,14 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : Activity(), SantaVoice.Listener {
@@ -42,7 +44,20 @@ class MainActivity : Activity(), SantaVoice.Listener {
         input = findViewById(R.id.input)
         voice = SantaVoice(this, this)
 
-        santa.setOnClickListener { sayRandom() }
+        santa.setOnClickListener {
+            val v = santa.touchedVisitor()
+            if (v != null) {
+                santa.laugh()
+                say(Phrases.visitor(v, tapped = true, p = prefs))
+            } else {
+                sayRandom()
+            }
+        }
+        santa.onVisitor = { v ->
+            if (!santa.speaking && !santa.listening && !santa.thinking && !isFinishing) {
+                say(Phrases.visitor(v, tapped = false, p = prefs))
+            }
+        }
         findViewById<ImageButton>(R.id.mic).setOnClickListener { startListening() }
         findViewById<ImageButton>(R.id.send).setOnClickListener { sendTyped() }
         findViewById<ImageButton>(R.id.settings).setOnClickListener {
@@ -59,6 +74,8 @@ class MainActivity : Activity(), SantaVoice.Listener {
 
     override fun onResume() {
         super.onResume()
+        subtitle.visibility = if (prefs.showText) View.VISIBLE else View.GONE
+        santa.visitorsEnabled = prefs.visitors
         if (!updateChecked && prefs.autoUpdate) {
             updateChecked = true
             Updater.checkAndInstall(this, manual = false)
@@ -85,6 +102,8 @@ class MainActivity : Activity(), SantaVoice.Listener {
 
     private fun say(text: String) {
         subtitle.text = text
+        santa.mood = moodFor(text)
+        if (text.lowercase(Locale.FRENCH).contains("ho ho")) santa.laugh()
         // Avec la voix réaliste, il « réfléchit » le temps que l'audio arrive.
         if (prefs.usesAiVoice()) santa.thinking = true
         voice.speak(text, prefs)
@@ -111,6 +130,21 @@ class MainActivity : Activity(), SantaVoice.Listener {
     override fun onSpeakDone() {
         santa.thinking = false
         santa.speaking = false
+        // Il garde son expression un instant, puis redevient calme.
+        santa.postDelayed({ if (!santa.speaking) santa.mood = SantaView.Mood.NEUTRAL }, 1500)
+    }
+
+    /** Devine l'expression du Père Noël d'après ce qu'il dit. */
+    private fun moodFor(text: String): SantaView.Mood {
+        val t = text.lowercase(Locale.FRENCH)
+        val surprised = listOf("waouh", "wouah", "incroyable", "oh là", "oh la la", "ça alors", "quelle surprise", "pas possible")
+        val tender = listOf("triste", "pas grave", "peur", "câlin", "calin", "doucement", "rassure", "courage", "pleur", "bobo")
+        return when {
+            surprised.any { t.contains(it) } -> SantaView.Mood.SURPRISED
+            tender.any { t.contains(it) } -> SantaView.Mood.TENDER
+            t.trimEnd().endsWith("?") && !t.contains("ho ho") -> SantaView.Mood.CURIOUS
+            else -> SantaView.Mood.HAPPY
+        }
     }
 
     override fun onWord() {

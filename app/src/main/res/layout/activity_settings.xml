@@ -218,6 +218,19 @@
             android:layout_marginTop="8dp"
             android:text="@string/test_voice" />
 
+        <!-- Affichage -->
+        <TextView style="@style/SectionTitle" android:text="@string/section_display" />
+        <CheckBox
+            android:id="@+id/showText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/show_text" />
+        <CheckBox
+            android:id="@+id/visitors"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/visitors_option" />
+
         <!-- Mises à jour -->
         <TextView style="@style/SectionTitle" android:text="@string/section_update" />
 
