@@ -29,6 +29,7 @@ class MainActivity : Activity(), SantaVoice.Listener {
     private val executor = Executors.newSingleThreadExecutor()
     private var greeted = false
     private var updateChecked = false
+    private var voiceErrorShown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +71,7 @@ class MainActivity : Activity(), SantaVoice.Listener {
         recognizer?.cancel()
         santa.listening = false
         santa.speaking = false
+        santa.thinking = false
     }
 
     override fun onDestroy() {
@@ -83,6 +85,8 @@ class MainActivity : Activity(), SantaVoice.Listener {
 
     private fun say(text: String) {
         subtitle.text = text
+        // Avec la voix réaliste, il « réfléchit » le temps que l'audio arrive.
+        if (prefs.usesAiVoice()) santa.thinking = true
         voice.speak(text, prefs)
     }
 
@@ -100,15 +104,28 @@ class MainActivity : Activity(), SantaVoice.Listener {
     }
 
     override fun onSpeakStart() {
+        santa.thinking = false
         santa.speaking = true
     }
 
     override fun onSpeakDone() {
+        santa.thinking = false
         santa.speaking = false
     }
 
     override fun onWord() {
         santa.pulse()
+    }
+
+    override fun onLevel(level: Float) {
+        santa.setLevel(level)
+    }
+
+    override fun onVoiceError(message: String) {
+        if (!voiceErrorShown) {
+            voiceErrorShown = true
+            Toast.makeText(this, getString(R.string.voice_error_fmt, message), Toast.LENGTH_LONG).show()
+        }
     }
 
     // --- Conversation ---

@@ -45,8 +45,15 @@ La première fois, Android demande d'autoriser **« Installer des applications i
 
 Vous pouvez aussi forcer la vérification : Réglages → *Mises à jour* → **Vérifier maintenant**.
 
+## Voix réaliste (facultatif)
+Dans Réglages → *Voix réaliste (IA)* :
+- **ElevenLabs (recommandé)** : créez un compte sur <https://elevenlabs.io> (il existe une petite offre gratuite), copiez votre clé (profil → *API Keys*), collez-la, puis touchez **Charger mes voix** pour choisir une voix d'homme âgé et chaleureuse. Par défaut : « George ».
+- **OpenAI** : utilise la même clé que la conversation si vous avez choisi OpenAI. Attention, OpenAI arrête ce service le 6 janvier 2027.
+- Les phrases déjà prononcées sont gardées sur le téléphone : elles ne sont payées qu'une fois.
+- Si la voix réaliste ne répond pas (pas d'Internet, crédit épuisé…), la voix du téléphone prend automatiquement le relais.
+
 ## Conseils
-- **Voix** : dans les réglages, testez les voix françaises du téléphone et baissez « Grave ↔ aigu » pour une voix de Père Noël plus grave. Si aucune voix n'est proposée, installez « Services vocaux Google » depuis le Play Store.
+- **Voix du téléphone** : dans les réglages, testez les voix françaises du téléphone et baissez « Grave ↔ aigu » pour une voix de Père Noël plus grave. Si aucune voix n'est proposée, installez « Services vocaux Google » depuis le Play Store.
 - **Consignes** : exemples utiles : « Félicite-la pour sa dent tombée », « Rappelle-lui gentiment de ranger sa chambre », « Ne parle pas de la neige, il n'y en a pas chez nous ».
 
 ## Pour les développeurs

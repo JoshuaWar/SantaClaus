@@ -71,6 +71,15 @@ class SantaView @JvmOverloads constructor(
         nextMouthChange = System.currentTimeMillis() + 90
     }
 
+    private var level = 0f
+    private var levelTime = 0L
+
+    /** Volume réel de la voix (0..1) pour synchroniser la bouche. */
+    fun setLevel(l: Float) {
+        level = l
+        if (l > 0.03f) levelTime = System.currentTimeMillis()
+    }
+
     /** Petit sautillement joyeux (« Ho ho ho ! »). */
     fun laugh() {
         bounce = 1f
@@ -102,7 +111,9 @@ class SantaView @JvmOverloads constructor(
         time += dt
 
         // Bouche
-        if (speaking) {
+        if (speaking && now - levelTime < 250) {
+            mouthTarget = level
+        } else if (speaking) {
             if (now > nextMouthChange) {
                 mouthTarget = 0.15f + Random.nextFloat() * 0.85f
                 nextMouthChange = now + 70 + Random.nextLong(110)

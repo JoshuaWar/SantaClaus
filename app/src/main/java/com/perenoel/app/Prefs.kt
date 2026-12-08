@@ -48,12 +48,42 @@ class Prefs(context: Context) {
         set(v) = putStr("voiceName", v)
 
     var pitch: Float
-        get() = sp.getFloat("pitch", 0.75f)
+        get() = sp.getFloat("pitch", 0.9f)
         set(v) = sp.edit().putFloat("pitch", v).apply()
 
     var rate: Float
-        get() = sp.getFloat("rate", 0.95f)
+        get() = sp.getFloat("rate", 0.92f)
         set(v) = sp.edit().putFloat("rate", v).apply()
+
+    /** "phone", "elevenlabs" ou "openai" */
+    var voiceEngine: String
+        get() = str("voiceEngine", AiSpeech.ENGINE_PHONE)
+        set(v) = putStr("voiceEngine", v)
+
+    var voiceKey: String
+        get() = str("voiceKey")
+        set(v) = putStr("voiceKey", v)
+
+    var elevenVoiceId: String
+        get() = str("elevenVoiceId", AiSpeech.DEFAULT_ELEVEN_VOICE)
+        set(v) = putStr("elevenVoiceId", v)
+
+    /** Dernière liste de voix ElevenLabs chargée (JSON [{"id","name"}]). */
+    var elevenVoices: String
+        get() = str("elevenVoices")
+        set(v) = putStr("elevenVoices", v)
+
+    var openaiVoice: String
+        get() = str("openaiVoice", "onyx")
+        set(v) = putStr("openaiVoice", v)
+
+    /** Clé pour la voix ; pour OpenAI, reprend la clé de conversation si elle est aussi OpenAI. */
+    fun voiceKeyEffective(): String = voiceKey.trim().ifEmpty {
+        if (voiceEngine == AiSpeech.ENGINE_OPENAI && provider == "openai") apiKey.trim() else ""
+    }
+
+    fun usesAiVoice(): Boolean =
+        voiceEngine != AiSpeech.ENGINE_PHONE && voiceKeyEffective().isNotEmpty()
 
     var updateRepo: String
         get() = sp.getString("updateRepo", null) ?: BuildConfig.UPDATE_REPO

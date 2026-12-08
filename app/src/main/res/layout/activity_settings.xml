@@ -106,8 +106,73 @@
             android:importantForAutofill="no"
             android:inputType="text" />
 
-        <!-- Voix -->
+        <!-- Voix réaliste -->
+        <TextView style="@style/SectionTitle" android:text="@string/section_ai_voice" />
+        <TextView style="@style/FieldHelp" android:text="@string/ai_voice_help" />
+
+        <RadioGroup
+            android:id="@+id/voiceEngine"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical">
+            <RadioButton
+                android:id="@+id/enginePhone"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/engine_phone" />
+            <RadioButton
+                android:id="@+id/engineEleven"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/engine_eleven" />
+            <RadioButton
+                android:id="@+id/engineOpenai"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/engine_openai" />
+        </RadioGroup>
+
+        <LinearLayout
+            android:id="@+id/aiVoiceBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView style="@style/FieldLabel" android:text="@string/voice_key" />
+            <TextView
+                android:id="@+id/voiceKeyHelp"
+                style="@style/FieldHelp" />
+            <EditText
+                android:id="@+id/voiceKey"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAutofill="no"
+                android:inputType="textPassword" />
+
+            <TextView style="@style/FieldLabel" android:text="@string/ai_voice_label" />
+            <Spinner
+                android:id="@+id/aiVoice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/loadVoices"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/load_voices" />
+
+            <Button
+                android:id="@+id/testAiVoice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/test_ai_voice" />
+        </LinearLayout>
+
+        <!-- Voix du téléphone -->
         <TextView style="@style/SectionTitle" android:text="@string/section_voice" />
+        <TextView style="@style/FieldHelp" android:text="@string/phone_voice_help" />
 
         <TextView style="@style/FieldLabel" android:text="@string/voice_label" />
         <Spinner

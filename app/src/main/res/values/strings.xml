@@ -39,7 +39,7 @@
     <string name="api_key">Clé d\'API</string>
     <string name="model">Modèle (laisser vide pour la valeur par défaut)</string>
 
-    <string name="section_voice">Voix</string>
+    <string name="section_voice">Voix du téléphone</string>
     <string name="voice_label">Voix du téléphone</string>
     <string name="voice_default">Voix française par défaut</string>
     <string name="voice_network">%1$s (Internet)</string>
@@ -66,4 +66,23 @@
     <string name="update_permission">Pour se mettre à jour tout seul, le Père Noël a besoin de l\'autorisation « Installer des applications inconnues ». Activez-la sur l\'écran suivant, puis revenez dans l\'application.</string>
     <string name="open_settings">Ouvrir le réglage</string>
     <string name="later">Plus tard</string>
+
+    <!-- Voix réaliste -->
+    <string name="section_ai_voice">Voix réaliste (IA)</string>
+    <string name="ai_voice_help">Une voix beaucoup plus naturelle, créée par Internet. Les phrases déjà dites sont gardées sur le téléphone et ne sont payées qu\'une fois. En cas de souci, la voix du téléphone prend le relais.</string>
+    <string name="engine_phone">Voix du téléphone (gratuite)</string>
+    <string name="engine_eleven">ElevenLabs (recommandé)</string>
+    <string name="engine_openai">OpenAI (fonctionne jusqu\'au 6 janvier 2027)</string>
+    <string name="voice_key">Clé d\'API de la voix</string>
+    <string name="voice_key_help_eleven">Clé ElevenLabs : elevenlabs.io → votre profil → API Keys.</string>
+    <string name="voice_key_help_openai">Clé OpenAI. Laissez vide si vous utilisez déjà OpenAI pour la conversation.</string>
+    <string name="ai_voice_label">Voix du Père Noël</string>
+    <string name="load_voices">Charger mes voix ElevenLabs</string>
+    <string name="test_ai_voice">Tester la voix réaliste</string>
+    <string name="voices_loaded">%1$d voix chargées</string>
+    <string name="voices_error">Impossible de charger les voix : %1$s</string>
+    <string name="need_voice_key">Indiquez d\'abord la clé d\'API de la voix.</string>
+    <string name="default_eleven_voice">George (voix par défaut, chaleureuse)</string>
+    <string name="voice_error_fmt">Voix réaliste indisponible (%1$s). La voix du téléphone prend le relais.</string>
+    <string name="phone_voice_help">Utilisée quand la voix réaliste est désactivée ou indisponible.</string>
 </resources>
