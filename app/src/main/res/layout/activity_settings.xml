@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FFFFFFFF">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- L'enfant -->
+        <TextView style="@style/SectionTitle" android:layout_marginTop="4dp" android:text="@string/section_child" />
+
+        <TextView style="@style/FieldLabel" android:text="@string/child_name" />
+        <EditText
+            android:id="@+id/childName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:importantForAutofill="no"
+            android:inputType="textPersonName|textCapWords" />
+
+        <TextView style="@style/FieldLabel" android:text="@string/child_age" />
+        <EditText
+            android:id="@+id/childAge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:importantForAutofill="no"
+            android:inputType="number" />
+
+        <!-- Informations et consignes -->
+        <TextView style="@style/SectionTitle" android:text="@string/section_info" />
+
+        <TextView style="@style/FieldLabel" android:text="@string/info_label" />
+        <TextView style="@style/FieldHelp" android:text="@string/info_help" />
+        <EditText
+            android:id="@+id/info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="top"
+            android:hint="@string/info_hint"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textCapSentences"
+            android:minLines="3" />
+
+        <TextView style="@style/FieldLabel" android:text="@string/instructions_label" />
+        <TextView style="@style/FieldHelp" android:text="@string/instructions_help" />
+        <EditText
+            android:id="@+id/instructions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="top"
+            android:hint="@string/instructions_hint"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textCapSentences"
+            android:minLines="3" />
+
+        <TextView style="@style/FieldLabel" android:text="@string/phrases_label" />
+        <TextView style="@style/FieldHelp" android:text="@string/phrases_help" />
+        <EditText
+            android:id="@+id/phrases"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="top"
+            android:hint="@string/phrases_hint"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textCapSentences"
+            android:minLines="3" />
+
+        <!-- Conversation IA -->
+        <TextView style="@style/SectionTitle" android:text="@string/section_chat" />
+        <TextView style="@style/FieldHelp" android:text="@string/chat_help" />
+
+        <RadioGroup
+            android:id="@+id/provider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical">
+            <RadioButton
+                android:id="@+id/providerAnthropic"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/provider_anthropic" />
+            <RadioButton
+                android:id="@+id/providerOpenai"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/provider_openai" />
+        </RadioGroup>
+
+        <TextView style="@style/FieldLabel" android:text="@string/api_key" />
+        <EditText
+            android:id="@+id/apiKey"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:importantForAutofill="no"
+            android:inputType="textPassword" />
+
+        <TextView style="@style/FieldLabel" android:text="@string/model" />
+        <EditText
+            android:id="@+id/model"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:importantForAutofill="no"
+            android:inputType="text" />
+
+        <!-- Voix -->
+        <TextView style="@style/SectionTitle" android:text="@string/section_voice" />
+
+        <TextView style="@style/FieldLabel" android:text="@string/voice_label" />
+        <Spinner
+            android:id="@+id/voice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView style="@style/FieldLabel" android:text="@string/pitch_label" />
+        <SeekBar
+            android:id="@+id/pitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="120" />
+
+        <TextView style="@style/FieldLabel" android:text="@string/rate_label" />
+        <SeekBar
+            android:id="@+id/rate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100" />
+
+        <Button
+            android:id="@+id/testVoice"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/test_voice" />
+
+        <!-- Mises à jour -->
+        <TextView style="@style/SectionTitle" android:text="@string/section_update" />
+
+        <TextView style="@style/FieldLabel" android:text="@string/update_repo" />
+        <EditText
+            android:id="@+id/updateRepo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="utilisateur/PereNoel"
+            android:importantForAutofill="no"
+            android:inputType="textUri" />
+
+        <CheckBox
+            android:id="@+id/autoUpdate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/auto_update" />
+
+        <TextView
+            android:id="@+id/version"
+            style="@style/FieldHelp"
+            android:layout_marginTop="4dp" />
+
+        <Button
+            android:id="@+id/checkNow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/check_now" />
+
+        <Button
+            android:id="@+id/save"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:text="@string/save" />
+    </LinearLayout>
+</ScrollView>
