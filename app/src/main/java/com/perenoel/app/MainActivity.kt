@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -17,6 +20,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.random.Random
 
 class MainActivity : Activity(), SantaVoice.Listener {
 
@@ -29,9 +33,24 @@ class MainActivity : Activity(), SantaVoice.Listener {
 
     private var recognizer: SpeechRecognizer? = null
     private val executor = Executors.newSingleThreadExecutor()
-    private var greeted = false
     private var updateChecked = false
     private var voiceErrorShown = false
+
+    // Sommeil
+    private val handler = Handler(Looper.getMainLooper())
+    private var snore: MediaPlayer? = null
+    private var lastInteraction = System.currentTimeMillis()
+    private var goingToSleep = false
+    private var tiredSpeechStarted = false
+    private var greetedOnce = false
+    private var resumed = false
+    private var pausedAt = 0L
+    private val sleepCheck = object : Runnable {
+        override fun run() {
+            checkSleepy()
+            handler.postDelayed(this, 5000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,7 +63,15 @@ class MainActivity : Activity(), SantaVoice.Listener {
         input = findViewById(R.id.input)
         voice = SantaVoice(this, this)
 
+        // Le Père Noël dort quand on ouvre l'application.
+        santa.sleep()
+
         santa.setOnClickListener {
+            if (santa.sleeping) {
+                wakeUp(greet = true)
+                return@setOnClickListener
+            }
+            onUserActivity()
             val v = santa.touchedVisitor()
             if (v != null) {
                 santa.laugh()
@@ -53,8 +80,15 @@ class MainActivity : Activity(), SantaVoice.Listener {
                 sayRandom()
             }
         }
+        santa.onSleigh = {
+            if (!santa.speaking && !santa.listening && !santa.thinking && !santa.sleeping &&
+                !goingToSleep && !isFinishing && Random.nextFloat() < 0.7f
+            ) {
+                say(Phrases.sleigh(prefs))
+            }
+        }
         santa.onVisitor = { v ->
-            if (!santa.speaking && !santa.listening && !santa.thinking && !isFinishing) {
+            if (!santa.speaking && !santa.listening && !santa.thinking && !goingToSleep && !isFinishing) {
                 say(Phrases.visitor(v, tapped = false, p = prefs))
             }
         }
@@ -76,6 +110,14 @@ class MainActivity : Activity(), SantaVoice.Listener {
         super.onResume()
         subtitle.visibility = if (prefs.showText) View.VISIBLE else View.GONE
         santa.visitorsEnabled = prefs.visitors
+        resumed = true
+        // Revenu après une longue absence : il s'est rendormi.
+        if (pausedAt != 0L && System.currentTimeMillis() - pausedAt > SLEEP_AFTER_MS && !santa.sleeping) {
+            santa.sleep()
+        }
+        if (santa.sleeping) startSnore()
+        handler.removeCallbacks(sleepCheck)
+        handler.postDelayed(sleepCheck, 5000)
         if (!updateChecked && prefs.autoUpdate) {
             updateChecked = true
             Updater.checkAndInstall(this, manual = false)
@@ -84,6 +126,10 @@ class MainActivity : Activity(), SantaVoice.Listener {
 
     override fun onPause() {
         super.onPause()
+        resumed = false
+        pausedAt = System.currentTimeMillis()
+        handler.removeCallbacks(sleepCheck)
+        stopSnore()
         voice.stop()
         recognizer?.cancel()
         santa.listening = false
@@ -92,6 +138,8 @@ class MainActivity : Activity(), SantaVoice.Listener {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        stopSnore()
         voice.shutdown()
         recognizer?.destroy()
         executor.shutdownNow()
@@ -115,16 +163,86 @@ class MainActivity : Activity(), SantaVoice.Listener {
     }
 
     override fun onVoiceReady() {
-        if (!greeted) {
-            greeted = true
-            santa.laugh()
-            say(Phrases.greeting(prefs))
+        // Rien : il dort ; il dira bonjour quand on le réveillera.
+    }
+
+    // --- Sommeil ---
+
+    private fun onUserActivity() {
+        lastInteraction = System.currentTimeMillis()
+        if (goingToSleep) {
+            // L'enfant l'a sollicité pendant qu'il s'endormait : il reste éveillé.
+            goingToSleep = false
+            tiredSpeechStarted = false
         }
+    }
+
+    private fun wakeUp(greet: Boolean) {
+        onUserActivity()
+        if (!santa.sleeping) return
+        stopSnore()
+        santa.wake()
+        if (greet) {
+            santa.laugh()
+            say(if (greetedOnce) Phrases.wakeAgain(prefs) else Phrases.wakeFirst(prefs))
+        }
+        greetedOnce = true
+    }
+
+    private fun checkSleepy() {
+        if (santa.sleeping || goingToSleep) return
+        if (santa.speaking || santa.listening || santa.thinking) return
+        if (System.currentTimeMillis() - lastInteraction < SLEEP_AFTER_MS) return
+        goingToSleep = true
+        tiredSpeechStarted = false
+        santa.yawn()
+        handler.postDelayed({ if (goingToSleep) say(Phrases.tired(prefs)) }, 2300)
+        // Sécurité : s'il n'a pas pu parler, il s'endort quand même.
+        handler.postDelayed({ if (goingToSleep) fallAsleep() }, 30000)
+    }
+
+    private fun fallAsleep() {
+        goingToSleep = false
+        tiredSpeechStarted = false
+        santa.mood = SantaView.Mood.NEUTRAL
+        if (resumed) startSnore() else santa.sleep()
+    }
+
+    private fun startSnore() {
+        if (snore == null) {
+            snore = MediaPlayer.create(this, R.raw.ronflement)?.apply {
+                isLooping = true
+                setVolume(0.7f, 0.7f)
+            }
+        }
+        // Le dessin et le son démarrent ensemble pour respirer au même rythme.
+        santa.sleep()
+        snore?.let {
+            try {
+                it.seekTo(0)
+                it.start()
+            } catch (e: Exception) {
+                // pas de son : il dort quand même
+            }
+        }
+    }
+
+    private fun stopSnore() {
+        snore?.let {
+            try {
+                it.stop()
+            } catch (e: Exception) {
+                // ignoré
+            }
+            it.release()
+        }
+        snore = null
     }
 
     override fun onSpeakStart() {
         santa.thinking = false
         santa.speaking = true
+        if (goingToSleep) tiredSpeechStarted = true
     }
 
     override fun onSpeakDone() {
@@ -132,13 +250,14 @@ class MainActivity : Activity(), SantaVoice.Listener {
         santa.speaking = false
         // Il garde son expression un instant, puis redevient calme.
         santa.postDelayed({ if (!santa.speaking) santa.mood = SantaView.Mood.NEUTRAL }, 1500)
+        if (goingToSleep && tiredSpeechStarted) fallAsleep()
     }
 
     /** Devine l'expression du Père Noël d'après ce qu'il dit. */
     private fun moodFor(text: String): SantaView.Mood {
         val t = text.lowercase(Locale.FRENCH)
         val surprised = listOf("waouh", "wouah", "incroyable", "oh là", "oh la la", "ça alors", "quelle surprise", "pas possible")
-        val tender = listOf("triste", "pas grave", "peur", "câlin", "calin", "doucement", "rassure", "courage", "pleur", "bobo")
+        val tender = listOf("fatigué", "sieste", "triste", "pas grave", "peur", "câlin", "calin", "doucement", "rassure", "courage", "pleur", "bobo")
         return when {
             surprised.any { t.contains(it) } -> SantaView.Mood.SURPRISED
             tender.any { t.contains(it) } -> SantaView.Mood.TENDER
@@ -172,6 +291,7 @@ class MainActivity : Activity(), SantaVoice.Listener {
     private fun sendTyped() {
         val text = input.text.toString().trim()
         if (text.isEmpty()) return
+        wakeUp(greet = false)
         input.setText("")
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(input.windowToken, 0)
@@ -194,6 +314,7 @@ class MainActivity : Activity(), SantaVoice.Listener {
             val reply = result.first
             val error = result.second
             runOnUiThread {
+                lastInteraction = System.currentTimeMillis()
                 santa.thinking = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (error != null) {
@@ -207,6 +328,7 @@ class MainActivity : Activity(), SantaVoice.Listener {
     // --- Micro ---
 
     private fun startListening() {
+        wakeUp(greet = false)
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
             return
@@ -281,5 +403,7 @@ class MainActivity : Activity(), SantaVoice.Listener {
 
     companion object {
         private const val REQ_MIC = 42
+        /** Il s'endort après 5 minutes sans qu'on lui parle. */
+        private const val SLEEP_AFTER_MS = 5 * 60 * 1000L
     }
 }

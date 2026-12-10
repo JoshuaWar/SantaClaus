@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.View
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -39,6 +40,32 @@ class SantaView @JvmOverloads constructor(
 
     /** Appelé quand un visiteur vient d'arriver à l'écran. */
     var onVisitor: ((Visitor) -> Unit)? = null
+
+    /** Appelé quand le traîneau passe dans le ciel. */
+    var onSleigh: (() -> Unit)? = null
+
+    var sleeping = false
+        private set
+
+    // --- Sommeil et bâillement ---
+    private var sleepStart = 0L
+    private var sleepAmount = 0f
+    private var breath = 0f
+    private var yawnStart = 0L
+    private var yawnAmount = 0f
+
+    // --- Traîneau ---
+    private var sleighActive = false
+    private var sleighStart = 0L
+    private var sleighDir = 1
+    private var sleighY = 0.08f
+    private var sleighAnnounced = false
+    private var nextSleigh = System.currentTimeMillis() + 40000 + Random.nextLong(30000)
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        textAlign = Paint.Align.CENTER
+    }
 
     // --- État du visage ---
     private var mouth = 0f
@@ -125,6 +152,43 @@ class SantaView @JvmOverloads constructor(
         laughUntil = System.currentTimeMillis() + 1500
     }
 
+    /** S'endort (le ronflement est joué par l'activité, au même rythme : cycle de 4 s). */
+    fun sleep() {
+        sleeping = true
+        sleepStart = System.currentTimeMillis()
+        mood = Mood.NEUTRAL
+    }
+
+    /** Se réveille en sursaut, joyeusement. */
+    fun wake() {
+        if (!sleeping) return
+        sleeping = false
+        bounce = 0.6f
+        blinkStart = System.currentTimeMillis()
+    }
+
+    /** Grand bâillement. */
+    fun yawn() {
+        yawnStart = System.currentTimeMillis()
+    }
+
+    private fun breathAt(ms: Long): Float {
+        val c = (ms % 4000L).toFloat()
+        return when {
+            c < 1550f -> easeInOut(c / 1550f)
+            c < 1950f -> 1f
+            c < 3150f -> 1f - easeInOut((c - 1950f) / 1200f)
+            else -> 0f
+        }
+    }
+
+    private fun isExhaling(): Boolean {
+        val c = (System.currentTimeMillis() - sleepStart) % 4000L
+        return c in 1950L..2500L
+    }
+
+    private fun easeInOut(x: Float): Float = 0.5f - 0.5f * cos(PI.toFloat() * x.coerceIn(0f, 1f))
+
     /** Le visiteur touché lors du dernier appui, s'il y en a un. */
     fun touchedVisitor(): Visitor? {
         val v = visitor ?: return null
@@ -168,6 +232,10 @@ class SantaView @JvmOverloads constructor(
         val now = System.currentTimeMillis()
         time += dt
         val laughing = now < laughUntil
+        sleepAmount = approach(sleepAmount, if (sleeping) 1f else 0f, 3f, dt)
+        breath = if (sleeping) breathAt(now - sleepStart) else approach(breath, 0f, 3f, dt)
+        val yp = (now - yawnStart).toFloat() / YAWN_MS
+        yawnAmount = if (yp in 0f..1f) sin(PI.toFloat() * yp) else 0f
 
         // Bouche
         if (speaking && now - levelTime < 250) {
@@ -179,6 +247,8 @@ class SantaView @JvmOverloads constructor(
             }
         } else if (laughing) {
             mouthTarget = abs(sin(time * 12f)) * 0.8f
+        } else if (sleeping) {
+            mouthTarget = 0.08f + 0.17f * breath
         } else {
             mouthTarget = 0f
         }
@@ -191,7 +261,7 @@ class SantaView @JvmOverloads constructor(
         }
         val b = (now - blinkStart).toFloat()
         eyeOpen = max(0.08f, if (b < 160f) abs(b - 80f) / 80f else 1f)
-        val idle = !speaking && !listening && !thinking
+        val idle = !speaking && !listening && !thinking && !sleeping && yawnAmount == 0f
         if (idle && now > nextWink) {
             winkStart = now
             nextWink = now + 15000 + Random.nextLong(20000)
@@ -237,6 +307,8 @@ class SantaView @JvmOverloads constructor(
         if (thinking) { curiousT = 1f; tiltT -= 4f; smileT = 0.3f }
         if (laughing) { happyT = 1f; smileT = 1f; blushT = 1f }
         if (speaking) raiseT += 0.3f * mouth
+        if (sleeping) { smileT = 0.3f; tiltT = 9f + breath * 2f; raiseT = -0.3f; blushT = 0.7f; curiousT = 0f }
+        if (yawnAmount > 0f) { raiseT = 1f; tiltT -= 6f * yawnAmount; smileT = 0f }
 
         smile = approach(smile, smileT, 6f, dt)
         happyEyes = approach(happyEyes, happyT, 10f, dt)
@@ -273,6 +345,26 @@ class SantaView @JvmOverloads constructor(
                 visitor = null
                 visitorRect.setEmpty()
                 nextVisit = now + 45000 + Random.nextLong(45000)
+            }
+        }
+
+        // Traîneau
+        if (!sleighActive && now > nextSleigh) {
+            sleighActive = true
+            sleighStart = now
+            sleighDir = if (Random.nextBoolean()) 1 else -1
+            sleighY = 0.04f + Random.nextFloat() * 0.06f
+            sleighAnnounced = false
+        }
+        if (sleighActive) {
+            val st = now - sleighStart
+            if (!sleighAnnounced && st > SLEIGH_MS * 0.3f) {
+                sleighAnnounced = true
+                if (!sleeping) post { onSleigh?.invoke() }
+            }
+            if (st > SLEIGH_MS) {
+                sleighActive = false
+                nextSleigh = now + 70000 + Random.nextLong(80000)
             }
         }
 
@@ -323,7 +415,10 @@ class SantaView @JvmOverloads constructor(
         val s = min(w / 440f, h / 720f)
         val cx = w / 2f
         val cy = h * 0.43f
-        val bob = sin(time * 2f) * 3f +
+
+        if (sleighActive) drawSleighScene(canvas, w, h, s)
+
+        val bob = (if (sleeping) 0f else sin(time * 2f) * 3f) - sleepAmount * breath * 6f - yawnAmount * 10f +
             (if (speaking) sin(time * 9f) * 2.5f * mouth else 0f) -
             abs(sin(time * 14f)) * 14f * bounce
 
@@ -423,7 +518,8 @@ class SantaView @JvmOverloads constructor(
         c.drawCircle(-5f, -4f, 5f, paint)
 
         // Moustache
-        val lift = mouth * 7f + smile * 6f
+        val lift = mouth * 7f + smile * 6f + yawnAmount * 10f +
+            (if (sleeping && isExhaling()) sin(time * 45f) * 2.5f else 0f)
         paint.color = shade
         c.save(); c.rotate(-14f - lift, -8f, 42f); rect.set(-82f, 26f, -2f, 60f); c.drawOval(rect, paint); c.restore()
         c.save(); c.rotate(14f + lift, 8f, 42f); rect.set(2f, 26f, 82f, 60f); c.drawOval(rect, paint); c.restore()
@@ -437,7 +533,15 @@ class SantaView @JvmOverloads constructor(
         for (side in intArrayOf(-1, 1)) {
             val ex = side * 34f
             val ey = -38f
-            if (happyEyes > 0.5f || (winking && side == 1)) {
+            if (sleepAmount > 0.5f || yawnAmount > 0.35f) {
+                // Yeux fermés (dodo ou bâillement)
+                strokePaint.color = dark
+                strokePaint.strokeWidth = 4.5f
+                path.reset()
+                path.moveTo(ex - 12f, ey - 2f)
+                path.quadTo(ex, ey + 8f, ex + 12f, ey - 2f)
+                c.drawPath(path, strokePaint)
+            } else if (happyEyes > 0.5f || (winking && side == 1)) {
                 // Yeux plissés de bonheur
                 strokePaint.color = dark
                 strokePaint.strokeWidth = 5f
@@ -505,6 +609,19 @@ class SantaView @JvmOverloads constructor(
         c.drawRoundRect(rect, 24f, 24f, paint)
         c.drawCircle(155f + sway, -128f, 26f, paint)
 
+        // Zzz qui s'envolent
+        if (sleepAmount > 0.05f) {
+            val now = System.currentTimeMillis()
+            for (k in 0..2) {
+                val q = (((now - sleepStart + k * 1000L) % 3000L).toFloat()) / 3000f
+                val zx = 115f + q * 70f + sin(q * 6f) * 8f
+                val zy = -150f - q * 130f
+                textPaint.textSize = 26f + q * 30f
+                textPaint.alpha = (sin(PI.toFloat() * q) * 230f * sleepAmount).toInt().coerceIn(0, 255)
+                c.drawText("Z", zx, zy, textPaint)
+            }
+        }
+
         c.restore()
     }
 
@@ -512,7 +629,12 @@ class SantaView @JvmOverloads constructor(
         val m = mouth
         val bottom: Float
         path.reset()
-        if (surprise > 0.5f) {
+        if (yawnAmount > 0.08f) {
+            val r = 12f + 20f * yawnAmount
+            bottom = 60f + 62f * yawnAmount
+            rect.set(-r, 48f, r, bottom)
+            path.addOval(rect, Path.Direction.CW)
+        } else if (surprise > 0.5f) {
             val r = 10f + 8f * m
             bottom = 68f + 30f * m
             rect.set(-r, 50f, r, bottom)
@@ -529,7 +651,7 @@ class SantaView @JvmOverloads constructor(
         }
         paint.color = Color.rgb(110, 20, 30)
         c.drawPath(path, paint)
-        if (m > 0.25f) {
+        if (m > 0.25f || yawnAmount > 0.3f) {
             c.save()
             c.clipPath(path)
             paint.color = Color.WHITE
@@ -730,7 +852,137 @@ class SantaView @JvmOverloads constructor(
         c.drawCircle(25f, 6f, 7f, paint)
     }
 
+    // --- Le traîneau dans le ciel ---
+
+    private fun sleighPos(stMs: Float, w: Float, h: Float, ss: Float, out: FloatArray) {
+        val p = stMs / SLEIGH_MS
+        val start = -300f * ss
+        val end = w + 300f * ss
+        out[0] = if (sleighDir == 1) start + (end - start) * p else end - (end - start) * p
+        out[1] = sleighY * h + 30f * ss + sin(stMs / 650f) * 14f * ss
+    }
+
+    private fun drawSleighScene(c: Canvas, w: Float, h: Float, s: Float) {
+        val ss = s * 0.5f
+        val st = (System.currentTimeMillis() - sleighStart).toFloat()
+        val pos = FloatArray(2)
+        // Traînée d'étoiles
+        for (k in 1..16) {
+            val past = st - k * 70f
+            if (past < 0f) break
+            sleighPos(past, w, h, ss, pos)
+            paint.color = gold
+            paint.alpha = (220 - k * 13).coerceIn(0, 255)
+            val back = -sleighDir * 60f * ss
+            c.drawCircle(pos[0] + back, pos[1] + 18f * ss + sin(k * 1.7f) * 6f * ss, (5f - k * 0.25f) * ss * 1.6f, paint)
+        }
+        paint.alpha = 255
+        sleighPos(st, w, h, ss, pos)
+        c.save()
+        c.translate(pos[0], pos[1])
+        c.scale(ss * sleighDir, ss)
+        drawSleigh(c)
+        c.restore()
+    }
+
+    /** Traîneau tourné vers la droite, origine au centre du traîneau. */
+    private fun drawSleigh(c: Canvas) {
+        // Harnais
+        strokePaint.color = Color.rgb(90, 50, 30)
+        strokePaint.strokeWidth = 3f
+        c.drawLine(48f, -18f, 112f, -22f, strokePaint)
+        c.drawLine(140f, -26f, 192f, -32f, strokePaint)
+        drawFlyingReindeer(c, 125f, -20f, 0f)
+        drawFlyingReindeer(c, 205f, -30f, 1.3f)
+
+        // Patins dorés
+        strokePaint.color = gold
+        strokePaint.strokeWidth = 5f
+        path.reset()
+        path.moveTo(-64f, 26f)
+        path.lineTo(44f, 26f)
+        path.quadTo(66f, 26f, 62f, 6f)
+        c.drawPath(path, strokePaint)
+        c.drawLine(-38f, 10f, -38f, 26f, strokePaint)
+        c.drawLine(24f, 10f, 24f, 26f, strokePaint)
+
+        // Sac de cadeaux et paquets
+        paint.color = Color.rgb(150, 95, 55)
+        c.drawCircle(-18f, -36f, 20f, paint)
+        paint.color = Color.rgb(40, 150, 70)
+        c.drawRect(2f, -50f, 20f, -32f, paint)
+        paint.color = Color.rgb(60, 110, 200)
+        c.drawRect(14f, -44f, 30f, -28f, paint)
+        paint.color = gold
+        c.drawRect(9f, -50f, 13f, -32f, paint)
+
+        // Lutin conducteur
+        paint.color = skin
+        c.drawCircle(-50f, -76f, 11f, paint)
+        paint.color = Color.rgb(40, 150, 70)
+        path.reset()
+        path.moveTo(-62f, -80f)
+        path.quadTo(-56f, -106f, -36f, -108f)
+        path.quadTo(-44f, -96f, -38f, -80f)
+        path.close()
+        c.drawPath(path, paint)
+
+        // Caisse du traîneau
+        paint.color = red
+        rect.set(-62f, -62f, -36f, 8f); c.drawRoundRect(rect, 12f, 12f, paint)
+        rect.set(-60f, -30f, 50f, 10f); c.drawRoundRect(rect, 14f, 14f, paint)
+        path.reset()
+        path.moveTo(40f, -30f)
+        path.quadTo(60f, -34f, 58f, -50f)
+        path.lineTo(50f, -6f)
+        path.close()
+        c.drawPath(path, paint)
+        paint.color = gold
+        c.drawRect(-60f, -14f, 48f, -9f, paint)
+    }
+
+    private fun drawFlyingReindeer(c: Canvas, x: Float, y: Float, phase: Float) {
+        val brown = Color.rgb(150, 95, 55)
+        val brownDark = Color.rgb(110, 65, 35)
+        c.save()
+        c.translate(x, y)
+        // Pattes au galop
+        strokePaint.color = brownDark
+        strokePaint.strokeWidth = 5f
+        for ((i, bx) in floatArrayOf(-18f, -10f, 14f, 22f).withIndex()) {
+            val a = sin(time * 12f + phase + i * 1.6f) * 0.7f
+            c.drawLine(bx, 6f, bx + sin(a) * 20f, 6f + cos(a) * 20f, strokePaint)
+        }
+        // Corps, queue, tête
+        paint.color = brown
+        rect.set(-28f, -12f, 28f, 12f); c.drawOval(rect, paint)
+        paint.color = Color.rgb(230, 200, 160)
+        c.drawCircle(-29f, -6f, 5f, paint)
+        paint.color = brown
+        c.save(); c.rotate(-30f, 22f, -6f)
+        rect.set(18f, -14f, 34f, 2f); c.drawRect(rect, paint)
+        c.restore()
+        c.drawCircle(36f, -22f, 10f, paint)
+        rect.set(38f, -24f, 52f, -14f); c.drawOval(rect, paint)
+        paint.color = Color.rgb(50, 30, 25)
+        c.drawCircle(52f, -19f, 3f, paint)
+        paint.color = Color.WHITE
+        c.drawCircle(39f, -25f, 2.5f, paint)
+        // Bois
+        strokePaint.color = Color.rgb(125, 85, 50)
+        strokePaint.strokeWidth = 3f
+        path.reset()
+        path.moveTo(32f, -30f); path.lineTo(26f, -46f)
+        path.moveTo(29f, -38f); path.lineTo(20f, -42f)
+        path.moveTo(38f, -31f); path.lineTo(40f, -47f)
+        path.moveTo(39f, -40f); path.lineTo(47f, -44f)
+        c.drawPath(path, strokePaint)
+        c.restore()
+    }
+
     companion object {
+        private const val SLEIGH_MS = 9000f
+        private const val YAWN_MS = 2600f
         private const val ENTER_MS = 900f
         private const val STAY_MS = 6000f
         private const val EXIT_MS = 900f

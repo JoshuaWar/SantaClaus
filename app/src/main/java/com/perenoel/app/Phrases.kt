@@ -75,6 +75,46 @@ object Phrases {
         return fill(list[Random.nextInt(list.size)], p)
     }
 
+    /** Premier réveil : il se présente. */
+    fun wakeFirst(p: Prefs): String = fill(
+        listOf(
+            "Hein ? Quoi ? Oh ! Ho ho ho ! Bonjour {nom} ! Tu m'as réveillé, je faisais une petite sieste. ",
+            "Ron… pfff… Oh ! Bonjour {nom} ! Ho ho ho ! Je rêvais de biscuits au chocolat. "
+        ).random() + countdown() + " Touche mon visage pour une surprise, ou appuie sur le micro pour me parler !",
+        p
+    )
+
+    /** Réveils suivants : plus court. */
+    fun wakeAgain(p: Prefs): String = fill(
+        listOf(
+            "Oh ! Re-bonjour {nom} ! Je m'étais un peu assoupi. Ho ho ho !",
+            "Hein ? Ah, c'est toi {nom} ! Ho ho ho ! Me voilà tout réveillé !",
+            "Oh là, je dormais comme un ours blanc ! Bonjour {nom} !"
+        ).random(),
+        p
+    )
+
+    /** Avant de s'endormir. */
+    fun tired(p: Prefs): String = fill(
+        listOf(
+            "Oh là là… je suis un peu fatigué, {nom}. Préparer Noël, ça demande beaucoup d'énergie ! Je vais faire une petite sieste. Si tu veux me parler, touche mon visage pour me réveiller.",
+            "Hum… mes paupières deviennent toutes lourdes. Je vais me reposer un peu avant de retourner à l'atelier. Touche mon visage quand tu veux me réveiller, {nom}.",
+            "Ho… ho… ho… Je suis tout fatigué ! Même le Père Noël a besoin d'une petite sieste. À tout à l'heure, {nom} ! Touche mon visage pour me réveiller."
+        ).random(),
+        p
+    )
+
+    /** Quand le traîneau passe dans le ciel. */
+    fun sleigh(p: Prefs): String = fill(
+        listOf(
+            "Oh, regarde dans le ciel ! Les lutins font un tour de traîneau pour s'entraîner !",
+            "Tu as vu passer le traîneau, {nom} ? Mes rennes révisent leur route pour la nuit de Noël !",
+            "Ho ho ho ! Le traîneau est passé ! Les lutins vérifient qu'il vole bien avant le grand jour.",
+            "Regarde là-haut ! C'est mon traîneau ! J'espère que les lutins n'ont pas oublié de freiner !"
+        ).random(),
+        p
+    )
+
     private var last = ""
 
     fun greeting(p: Prefs): String =
