@@ -41,10 +41,17 @@ class MainActivity : Activity(), SantaVoice.Listener {
     private var snore: MediaPlayer? = null
     private var lastInteraction = System.currentTimeMillis()
     private var goingToSleep = false
-    private var tiredSpeechStarted = false
+    private var pendingLaugh = false
     private var greetedOnce = false
     private var resumed = false
     private var pausedAt = 0L
+    private val sleepSafety = Runnable { if (goingToSleep) fallAsleep() }
+    private val listenTimeout = Runnable {
+        if (santa.listening) {
+            recognizer?.cancel()
+            santa.listening = false
+        }
+    }
     private val sleepCheck = object : Runnable {
         override fun run() {
             checkSleepy()
@@ -148,13 +155,15 @@ class MainActivity : Activity(), SantaVoice.Listener {
 
     // --- Parole ---
 
-    private fun say(text: String) {
+    /** Fait parler le Père Noël ; [then] est appelé quand la phrase est finie. */
+    private fun say(text: String, then: (() -> Unit)? = null) {
         subtitle.text = text
         santa.mood = moodFor(text)
-        if (text.lowercase(Locale.FRENCH).contains("ho ho")) santa.laugh()
+        // Le rire est déclenché quand le son commence vraiment.
+        pendingLaugh = text.lowercase(Locale.FRENCH).contains("ho ho")
         // Avec la voix réaliste, il « réfléchit » le temps que l'audio arrive.
         if (prefs.usesAiVoice()) santa.thinking = true
-        voice.speak(text, prefs)
+        voice.speak(text, prefs, onDone = then)
     }
 
     private fun sayRandom() {
@@ -173,7 +182,6 @@ class MainActivity : Activity(), SantaVoice.Listener {
         if (goingToSleep) {
             // L'enfant l'a sollicité pendant qu'il s'endormait : il reste éveillé.
             goingToSleep = false
-            tiredSpeechStarted = false
         }
     }
 
@@ -194,16 +202,18 @@ class MainActivity : Activity(), SantaVoice.Listener {
         if (santa.speaking || santa.listening || santa.thinking) return
         if (System.currentTimeMillis() - lastInteraction < SLEEP_AFTER_MS) return
         goingToSleep = true
-        tiredSpeechStarted = false
         santa.yawn()
-        handler.postDelayed({ if (goingToSleep) say(Phrases.tired(prefs)) }, 2300)
+        handler.postDelayed({
+            if (goingToSleep) say(Phrases.tired(prefs)) { if (goingToSleep) fallAsleep() }
+        }, 2300)
         // Sécurité : s'il n'a pas pu parler, il s'endort quand même.
-        handler.postDelayed({ if (goingToSleep) fallAsleep() }, 30000)
+        handler.removeCallbacks(sleepSafety)
+        handler.postDelayed(sleepSafety, 30000)
     }
 
     private fun fallAsleep() {
         goingToSleep = false
-        tiredSpeechStarted = false
+        handler.removeCallbacks(sleepSafety)
         santa.mood = SantaView.Mood.NEUTRAL
         if (resumed) startSnore() else santa.sleep()
     }
@@ -242,7 +252,10 @@ class MainActivity : Activity(), SantaVoice.Listener {
     override fun onSpeakStart() {
         santa.thinking = false
         santa.speaking = true
-        if (goingToSleep) tiredSpeechStarted = true
+        if (pendingLaugh) {
+            pendingLaugh = false
+            santa.laugh()
+        }
     }
 
     override fun onSpeakDone() {
@@ -250,7 +263,6 @@ class MainActivity : Activity(), SantaVoice.Listener {
         santa.speaking = false
         // Il garde son expression un instant, puis redevient calme.
         santa.postDelayed({ if (!santa.speaking) santa.mood = SantaView.Mood.NEUTRAL }, 1500)
-        if (goingToSleep && tiredSpeechStarted) fallAsleep()
     }
 
     /** Devine l'expression du Père Noël d'après ce qu'il dit. */
@@ -354,6 +366,9 @@ class MainActivity : Activity(), SantaVoice.Listener {
         subtitle.text = getString(R.string.listening)
         r.cancel()
         r.startListening(intent)
+        // Sécurité : l'écoute ne peut pas rester bloquée.
+        handler.removeCallbacks(listenTimeout)
+        handler.postDelayed(listenTimeout, 20000)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

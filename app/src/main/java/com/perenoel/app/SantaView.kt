@@ -246,7 +246,7 @@ class SantaView @JvmOverloads constructor(
                 nextMouthChange = now + 70 + Random.nextLong(110)
             }
         } else if (laughing) {
-            mouthTarget = abs(sin(time * 12f)) * 0.8f
+            mouthTarget = 0.35f // grand sourire, sans « faire semblant » de parler
         } else if (sleeping) {
             mouthTarget = 0.08f + 0.17f * breath
         } else {

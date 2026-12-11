@@ -20,6 +20,10 @@ import kotlin.math.abs
  * La voix du Père Noël.
  * - Voix réaliste (ElevenLabs / OpenAI) si elle est configurée,
  * - sinon, ou en cas de souci, la synthèse vocale du téléphone.
+ *
+ * Chaque phrase a un numéro : seuls les événements de la phrase en cours comptent,
+ * et un délai de sécurité garantit qu'une phrase se termine toujours
+ * (la bouche ne peut plus rester « bloquée » en train de parler).
  */
 class SantaVoice(context: Context, private val listener: Listener) : TextToSpeech.OnInitListener {
 
@@ -36,57 +40,109 @@ class SantaVoice(context: Context, private val listener: Listener) : TextToSpeec
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     private val ai = AiSpeech(appContext)
-    private val tts: TextToSpeech = TextToSpeech(appContext, this)
+
+    private var tts: TextToSpeech = TextToSpeech(appContext, this)
+    private var initializing = true
+    private var announcedReady = false
     private var appliedVoice: String? = null
-    private var counter = 0
-    private var token = 0
+
+    // Phrase en cours
+    private var currentId = 0
+    private var currentStarted = false
+    private var currentFinished = true
+    private var currentDone: (() -> Unit)? = null
+    /** Phrase à dire dès que la voix du téléphone est (de nouveau) prête. */
+    private var pendingPhone: Pair<String, Prefs>? = null
+
     private var player: MediaPlayer? = null
     private var visualizer: Visualizer? = null
 
     var ready = false
         private set
 
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            val r = tts.setLanguage(Locale.FRANCE)
-            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts.setLanguage(Locale.FRENCH)
-            }
-            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    main.post { listener.onSpeakStart() }
-                }
-
-                override fun onDone(utteranceId: String?) {
-                    main.post { listener.onSpeakDone() }
-                }
-
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) {
-                    main.post { listener.onSpeakDone() }
-                }
-
-                override fun onError(utteranceId: String?, errorCode: Int) {
-                    main.post { listener.onSpeakDone() }
-                }
-
-                override fun onStop(utteranceId: String?, interrupted: Boolean) {
-                    main.post { listener.onSpeakDone() }
-                }
-
-                override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-                    main.post { listener.onWord() }
-                }
-            })
-            ready = true
+    private val progress = object : UtteranceProgressListener() {
+        override fun onStart(utteranceId: String?) {
+            val id = idOf(utteranceId)
+            main.post { started(id) }
         }
-        main.post { listener.onVoiceReady() }
+
+        override fun onDone(utteranceId: String?) {
+            val id = idOf(utteranceId)
+            main.post { finish(id) }
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onError(utteranceId: String?) {
+            val id = idOf(utteranceId)
+            main.post { finish(id) }
+        }
+
+        override fun onError(utteranceId: String?, errorCode: Int) {
+            val id = idOf(utteranceId)
+            main.post { finish(id) }
+        }
+
+        override fun onStop(utteranceId: String?, interrupted: Boolean) {
+            val id = idOf(utteranceId)
+            main.post { finish(id) }
+        }
+
+        override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+            val id = idOf(utteranceId)
+            main.post { if (id == currentId && !currentFinished) listener.onWord() }
+        }
     }
 
-    /** Fait parler le Père Noël. [forcePhone] = toujours la voix du téléphone (test). */
-    fun speak(text: String, prefs: Prefs, forcePhone: Boolean = false) {
+    private fun idOf(utteranceId: String?): Int =
+        utteranceId?.removePrefix("santa-")?.toIntOrNull() ?: -1
+
+    override fun onInit(status: Int) {
+        main.post {
+            initializing = false
+            if (status == TextToSpeech.SUCCESS) {
+                val r = tts.setLanguage(Locale.FRANCE)
+                if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts.setLanguage(Locale.FRENCH)
+                }
+                tts.setOnUtteranceProgressListener(progress)
+                appliedVoice = null
+                ready = true
+            } else {
+                ready = false
+            }
+            // Une phrase attendait que la voix soit prête
+            val p = pendingPhone
+            pendingPhone = null
+            if (p != null && !currentFinished) {
+                if (ready) speakPhone(p.first, p.second, currentId, allowRetry = false) else finish(currentId)
+            }
+            if (!announcedReady) {
+                announcedReady = true
+                listener.onVoiceReady()
+            }
+        }
+    }
+
+    /**
+     * Fait parler le Père Noël.
+     * [forcePhone] : toujours la voix du téléphone (test dans les réglages).
+     * [onDone] : appelé une seule fois quand cette phrase est finie (ou interrompue).
+     */
+    fun speak(text: String, prefs: Prefs, forcePhone: Boolean = false, onDone: (() -> Unit)? = null) {
         stop()
-        val myToken = token
+        val id = ++currentId
+        currentStarted = false
+        currentFinished = false
+        currentDone = onDone
+
+        // Filet de sécurité : quoi qu'il arrive, la phrase se termine.
+        main.postDelayed({
+            if (id == currentId && !currentFinished) {
+                haltEngines()
+                finish(id)
+            }
+        }, 20000L + text.length * 110L)
+
         if (!forcePhone && prefs.usesAiVoice()) {
             executor.execute {
                 var error: String? = null
@@ -98,29 +154,76 @@ class SantaVoice(context: Context, private val listener: Listener) : TextToSpeec
                 }
                 val err = error
                 main.post {
-                    if (myToken != token) return@post
-                    if (file != null && play(file)) return@post
+                    if (id != currentId || currentFinished) return@post
+                    if (file != null && play(file, id)) return@post
                     if (err != null) listener.onVoiceError(err)
-                    speakPhone(text, prefs)
+                    speakPhone(text, prefs, id, allowRetry = true)
                 }
             }
         } else {
-            speakPhone(text, prefs)
+            speakPhone(text, prefs, id, allowRetry = true)
         }
     }
 
-    private fun speakPhone(text: String, prefs: Prefs) {
+    private fun speakPhone(text: String, prefs: Prefs, id: Int, allowRetry: Boolean) {
         if (!ready) {
-            listener.onSpeakDone()
+            when {
+                initializing -> pendingPhone = text to prefs
+                allowRetry -> { pendingPhone = text to prefs; restartTts() }
+                else -> finish(id)
+            }
             return
         }
         applyVoice(prefs.voiceName)
         tts.setPitch(prefs.pitch)
         tts.setSpeechRate(prefs.rate)
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "santa-" + counter++)
+        val r = try {
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "santa-$id")
+        } catch (e: Exception) {
+            TextToSpeech.ERROR
+        }
+        if (r != TextToSpeech.SUCCESS) {
+            if (allowRetry) { pendingPhone = text to prefs; restartTts() } else finish(id)
+            return
+        }
+        // Si rien ne démarre en 5 s, la voix du téléphone s'est sans doute endormie : on la relance.
+        main.postDelayed({
+            if (id == currentId && !currentFinished && !currentStarted) {
+                if (allowRetry) { pendingPhone = text to prefs; restartTts() } else finish(id)
+            }
+        }, 5000)
     }
 
-    private fun play(file: File): Boolean {
+    /** Recrée le moteur de synthèse vocale du téléphone (après une mise en veille ou une erreur). */
+    private fun restartTts() {
+        ready = false
+        initializing = true
+        appliedVoice = null
+        try {
+            tts.stop()
+            tts.shutdown()
+        } catch (e: Exception) {
+            // ignoré
+        }
+        tts = TextToSpeech(appContext, this)
+    }
+
+    private fun started(id: Int) {
+        if (id != currentId || currentFinished || currentStarted) return
+        currentStarted = true
+        listener.onSpeakStart()
+    }
+
+    private fun finish(id: Int) {
+        if (id != currentId || currentFinished) return
+        currentFinished = true
+        val cb = currentDone
+        currentDone = null
+        listener.onSpeakDone()
+        cb?.invoke()
+    }
+
+    private fun play(file: File, id: Int): Boolean {
         var p: MediaPlayer? = null
         return try {
             val mp = MediaPlayer()
@@ -135,13 +238,13 @@ class SantaVoice(context: Context, private val listener: Listener) : TextToSpeec
             mp.setOnCompletionListener { done ->
                 if (player === done) {
                     releasePlayer()
-                    listener.onSpeakDone()
+                    finish(id)
                 }
             }
             mp.setOnErrorListener { failed, _, _ ->
                 if (player === failed) {
                     releasePlayer()
-                    listener.onSpeakDone()
+                    finish(id)
                 }
                 true
             }
@@ -149,7 +252,7 @@ class SantaVoice(context: Context, private val listener: Listener) : TextToSpeec
             player = mp
             mp.start()
             attachVisualizer(mp.audioSessionId)
-            listener.onSpeakStart()
+            started(id)
             true
         } catch (e: Exception) {
             if (player === p) releasePlayer() else p?.release()
@@ -183,8 +286,8 @@ class SantaVoice(context: Context, private val listener: Listener) : TextToSpeec
         }
     }
 
-    private fun releasePlayer(): Boolean {
-        val p = player ?: return false
+    private fun releasePlayer() {
+        val p = player ?: return
         player = null
         try {
             visualizer?.setEnabled(false)
@@ -199,7 +302,17 @@ class SantaVoice(context: Context, private val listener: Listener) : TextToSpeec
             // ignoré
         }
         p.release()
-        return true
+    }
+
+    private fun haltEngines() {
+        if (ready) {
+            try {
+                tts.stop()
+            } catch (e: Exception) {
+                // ignoré
+            }
+        }
+        releasePlayer()
     }
 
     private fun applyVoice(name: String) {
@@ -215,20 +328,26 @@ class SantaVoice(context: Context, private val listener: Listener) : TextToSpeec
 
     /** Voix françaises installées sur le téléphone. */
     fun phoneFrenchVoices(): List<Voice> = try {
-        tts.voices?.filter { it.locale.language == "fr" }?.sortedBy { it.name } ?: emptyList()
+        if (ready) tts.voices?.filter { it.locale.language == "fr" }?.sortedBy { it.name } ?: emptyList() else emptyList()
     } catch (e: Exception) {
         emptyList()
     }
 
+    /** Interrompt la phrase en cours (son rappel de fin est appelé). */
     fun stop() {
-        token++
-        if (ready) tts.stop()
-        if (releasePlayer()) listener.onSpeakDone()
+        pendingPhone = null
+        haltEngines()
+        finish(currentId)
     }
 
     fun shutdown() {
         stop()
-        tts.shutdown()
+        main.removeCallbacksAndMessages(null)
+        try {
+            tts.shutdown()
+        } catch (e: Exception) {
+            // ignoré
+        }
         executor.shutdownNow()
     }
 }
